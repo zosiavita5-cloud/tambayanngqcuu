@@ -1,415 +1,453 @@
 
 <?php
-session_start();
+require_once 'db.php';
+require_once 'auth.php';
 
+// User information
 $name = $_SESSION['tb_user_name'] ?? '';
 $loggedIn = !empty($_SESSION['tb_user_id']);
+$isAdmin = $loggedIn && tb_is_admin($conn);
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tam-Bayan ng QCU</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <title>Tam-Bayan ng QCU</title>
 
-<style>
-:root {
-    --purple: #8064a2;
-    --deep: #4e3868;
-    --pale: #f4effa;
-    --pink: #f9edf5;
-    --border: #e8dcf4;
-}
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
+        rel="stylesheet"
+    >
 
-* {
-    box-sizing: border-box;
-}
+    <style>
+        /* =========================
+           GLOBAL STYLES
+        ========================= */
 
-body {
-    margin: 0;
-    font-family: 'DM Sans', sans-serif;
-    background: #fcfaff;
-    color: var(--deep);
-    height: 100vh;
-    overflow: hidden;
-}
+        :root {
+            --purple: #8064a2;
+            --deep: #4e3868;
+            --pale: #f4effa;
+            --pink: #f9edf5;
+            --border: #e8dcf4;
+        }
 
-/* TOP BAR */
-.topbar {
-    height: 70px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 28px;
-    background: #fff;
-    border-bottom: 1px solid var(--border);
-    position: relative;
-    z-index: 3;
-}
+        * {
+            box-sizing: border-box;
+        }
 
-.brand {
-    font: 700 1.3rem 'Playfair Display', serif;
-    color: var(--deep);
-    text-decoration: none;
-    white-space: nowrap;
-}
+        body {
+            margin: 0;
+            font-family: 'DM Sans', sans-serif;
+            background: #fcfaff;
+            color: var(--deep);
+            height: 100vh;
+            overflow: hidden;
+        }
 
-.brand span {
-    color: var(--purple);
-}
+        /* =========================
+           TOP HEADER
+        ========================= */
 
-/* ACCOUNT */
-.account {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: .9rem;
-}
+        .topbar {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 28px;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            z-index: 3;
+        }
 
-.account a {
-    display: inline-block;
-    padding: 9px 15px;
-    border-radius: 22px;
-    text-decoration: none;
-    font-weight: 700;
-}
+        .brand {
+            font: 700 1.3rem 'Playfair Display', serif;
+            color: var(--deep);
+            text-decoration: none;
+            white-space: nowrap;
+        }
 
-.login {
-    color: var(--deep);
-    border: 1px solid var(--border);
-}
+        .brand span {
+            color: var(--purple);
+        }
 
-.register {
-    background: var(--deep);
-    color: white;
-}
+        /* =========================
+           ACCOUNT LINKS
+        ========================= */
 
-.logout {
-    background: var(--pink);
-    color: var(--deep);
-}
+        .account {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: .9rem;
+        }
 
-/* MAIN MENU - TOP NAVIGATION */
-.main-nav {
-    min-height: 62px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 28px;
-    background: #fff;
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-    overflow-y: hidden;
-    white-space: nowrap;
-    scrollbar-width: thin;
-}
+        .account a {
+            display: inline-block;
+            padding: 9px 15px;
+            border-radius: 22px;
+            text-decoration: none;
+            font-weight: 700;
+        }
 
-.nav-label {
-    font-size: .68rem;
-    letter-spacing: 1.5px;
-    color: #a292b1;
-    font-weight: 700;
-    padding: 0 14px 0 0;
-    flex-shrink: 0;
-}
+        .login {
+            color: var(--deep);
+            border: 1px solid var(--border);
+        }
 
-.nav-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 11px 17px;
-    color: #665779;
-    text-decoration: none;
-    border-radius: 12px;
-    font-size: .9rem;
-    font-weight: 600;
-    transition: .2s;
-    flex-shrink: 0;
-}
+        .register {
+            background: var(--deep);
+            color: white;
+        }
 
-.nav-link:hover,
-.nav-link.active {
-    background: var(--pale);
-    color: var(--deep);
-}
+        .logout {
+            background: var(--pink);
+            color: var(--deep);
+        }
 
-.nav-link .ico {
-    width: 22px;
-    text-align: center;
-    font-size: 1.05rem;
-}
+        /* =========================
+           MAIN NAVIGATION
+        ========================= */
 
-/* PAGE CONTENT */
-.content {
-    width: 100%;
-    height: calc(100vh - 132px);
-    background: #fcfaff;
-}
+        .main-nav {
+            min-height: 62px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 28px;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+            white-space: nowrap;
+        }
 
-.content iframe {
-    border: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    background: #fcfaff;
-}
+        .nav-label {
+            font-size: .68rem;
+            letter-spacing: 1.5px;
+            color: #a292b1;
+            font-weight: 700;
+            padding-right: 14px;
+        }
 
-/* MOBILE */
-@media(max-width:700px) {
-    .topbar {
-        height: 62px;
-        padding: 0 14px;
-    }
+        .nav-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 11px 17px;
+            color: #665779;
+            text-decoration: none;
+            border-radius: 12px;
+            font-size: .9rem;
+            font-weight: 600;
+            transition: .2s;
+        }
 
-    .brand {
-        font-size: 1.05rem;
-    }
+        .nav-link:hover,
+        .nav-link.active {
+            background: var(--pale);
+            color: var(--deep);
+        }
 
-    .main-nav {
-        min-height: 56px;
-        padding: 0 12px;
-        gap: 5px;
-    }
+        .nav-link.shop-primary {
+            background: var(--deep);
+            color: #fff;
+            padding: 12px 22px;
+        }
 
-    .nav-label {
-        display: none;
-    }
+        /* =========================
+           MAIN CONTENT / IFRAME
+        ========================= */
 
-    .nav-link {
-        padding: 10px 13px;
-        font-size: .82rem;
-        gap: 6px;
-    }
+        .content {
+            width: 100%;
+            height: calc(100vh - 132px);
+        }
 
-    .nav-link .ico {
-        font-size: 1rem;
-    }
+        .content iframe {
+            border: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: #fcfaff;
+        }
 
-    .content {
-        height: calc(100vh - 118px);
-    }
+        /* =========================
+           RESPONSIVE DESIGN
+        ========================= */
 
-    .account {
-        gap: 6px;
-    }
+        @media (max-width: 700px) {
+            .topbar {
+                height: 62px;
+                padding: 0 14px;
+            }
 
-    .account a {
-        padding: 8px 10px;
-        font-size: .75rem;
-    }
+            .brand {
+                font-size: 1.05rem;
+            }
 
-    .account .welcome {
-        display: none;
-    }
-}
+            .main-nav {
+                min-height: 56px;
+                padding: 0 12px;
+                gap: 5px;
+            }
 
-@media(max-width:400px) {
-    .brand {
-        font-size: .95rem;
-    }
+            .nav-label {
+                display: none;
+            }
 
-    .account a {
-        padding: 7px 9px;
-        font-size: .7rem;
-    }
-}
-</style>
+            .nav-link {
+                padding: 10px 13px;
+                font-size: .82rem;
+            }
+
+            .content {
+                height: calc(100vh - 118px);
+            }
+
+            .account {
+                gap: 6px;
+            }
+
+            .account a {
+                padding: 8px 10px;
+                font-size: .75rem;
+            }
+
+            .account .welcome {
+                display: none;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<!-- TOP BAR -->
-<header class="topbar">
+    <!-- =========================
+         TOP HEADER
+    ========================= -->
 
-    <a class="brand" href="index.php" target="contentFrame">
-        Tam-Bayan <span>ng QCU</span>
-    </a>
+    <header class="topbar">
 
-    <div class="account">
+        <a class="brand" href="index.php" target="contentFrame">
+            Tam-Bayan <span>ng QCU</span>
+        </a>
 
-        <span class="welcome" id="welcomeText">
-            <?= $loggedIn
-                ? 'Hi, ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '!'
-                : 'Welcome, QCU student!' ?>
-        </span>
+        <div class="account">
 
-        <span id="guestLinks" style="<?= $loggedIn ? 'display:none' : '' ?>">
-            <a class="login" href="login.php" target="contentFrame">
-                Log in
+            <span class="welcome" id="welcomeText">
+                <?= $loggedIn
+                    ? 'Hi, ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '!'
+                    : 'Welcome, QCU student!'
+                ?>
+            </span>
+
+            <!-- Guest Account Links -->
+            <span
+                id="guestLinks"
+                style="<?= $loggedIn ? 'display:none' : '' ?>"
+            >
+                <a class="login" href="login.php" target="contentFrame">
+                    Log in
+                </a>
+
+                <a class="register" href="register.php" target="contentFrame">
+                    Sign up
+                </a>
+            </span>
+
+            <!-- Logged-in Account Links -->
+            <span
+                id="userLinks"
+                style="<?= $loggedIn ? '' : 'display:none' ?>"
+            >
+                <a class="logout" href="logout.php" target="_top">
+                    Log out
+                </a>
+            </span>
+
+        </div>
+    </header>
+
+
+    <!-- =========================
+         MAIN NAVIGATION
+    ========================= -->
+
+    <nav class="main-nav">
+
+
+
+        <a
+            class="nav-link"
+            href="index.php"
+            target="contentFrame"
+        >
+            Home
+        </a>
+
+        <a
+            class="nav-link shop-primary active"
+            href="store.php"
+            target="contentFrame"
+        >
+            Our Shop · Order Now
+        </a>
+
+        <a
+            class="nav-link"
+            href="store_cart.php"
+            target="contentFrame"
+        >
+            My Cart
+        </a>
+
+        <a
+            class="nav-link"
+            href="tambayan.php"
+            target="contentFrame"
+        >
+             Tambayan near QCU
+        </a>
+
+        <?php if ($isAdmin): ?>
+            <a
+                class="nav-link"
+                href="admin_orders.php"
+                target="contentFrame"
+            >
+                Admin Orders
             </a>
+        <?php endif; ?>
 
-            <a class="register" href="register.php" target="contentFrame">
-                Sign up
-            </a>
-        </span>
+        <a
+            class="nav-link"
+            href="login.php"
+            target="contentFrame"
+            id="navLogin"
+            style="<?= $loggedIn ? 'display:none' : '' ?>"
+        >
+            Login / Register
+        </a>
 
-        <span id="userLinks" style="<?= $loggedIn ? '' : 'display:none' ?>">
-            <a class="logout" href="logout.php" target="_top">
-                Log out
-            </a>
-        </span>
-
-    </div>
-
-</header>
-
-<!-- MAIN MENU - TOP -->
-<nav class="main-nav">
+    </nav>
 
 
-    <a class="nav-link active"
-       href="index.php"
-       target="contentFrame">
+    <!-- =========================
+         PAGE CONTENT
+    ========================= -->
 
-        <span class="ico"></span>
-        <span class="txt">Home</span>
+    <main class="content">
 
-    </a>
+        <iframe
+            name="contentFrame"
+            id="contentFrame"
+            src="index.php"
+            title="Tam-Bayan content"
+        ></iframe>
 
-    <a class="nav-link"
-       href="store.php"
-       target="contentFrame">
+    </main>
 
-        <span class="ico"></span>
-        <span class="txt">Our Shop</span>
 
-    </a>
+    <!-- =========================
+         JAVASCRIPT
+    ========================= -->
 
-    <a class="nav-link"
-       href="tambayan.php"
-       target="contentFrame">
+    <script>
+        const frame = document.getElementById('contentFrame');
 
-        <span class="ico"></span>
-        <span class="txt">Tambayan</span>
+        // Hide the inner navbar inside iframe pages
+        frame.addEventListener('load', () => {
+            try {
+                const doc = frame.contentDocument;
 
-    </a>
+                if (doc && doc.head && !doc.getElementById('app-frame-style')) {
+                    const style = doc.createElement('style');
 
-    <a class="nav-link"
-       href="store_cart.php"
-       target="contentFrame">
+                    style.id = 'app-frame-style';
 
-        <span class="ico"></span>
-        <span class="txt">My Cart</span>
+                    style.textContent = `
+                        .navbar {
+                            display: none !important;
+                        }
 
-    </a>
+                        html {
+                            scroll-padding-top: 18px !important;
+                        }
+                    `;
 
-    <a class="nav-link"
-       href="login.php"
-       target="contentFrame"
-       id="navLogin"
-       style="<?= $loggedIn ? 'display:none' : '' ?>">
-
-        <span class="ico"></span>
-        <span class="txt">Login / Register</span>
-
-    </a>
-
-</nav>
-
-<!-- PAGE CONTENT -->
-<main class="content">
-
-    <iframe
-        name="contentFrame"
-        id="contentFrame"
-        src="index.php"
-        title="Tam-Bayan content">
-    </iframe>
-
-</main>
-
-<script>
-const frame = document.getElementById('contentFrame');
-
-/* HIDE DUPLICATE NAVBAR AND UPDATE ACCOUNT */
-frame.addEventListener('load', () => {
-
-    try {
-        const doc = frame.contentDocument;
-
-        if (doc && doc.head &&
-            !doc.getElementById('app-frame-style')) {
-
-            const style = doc.createElement('style');
-
-            style.id = 'app-frame-style';
-
-            style.textContent = `
-                .navbar {
-                    display: none !important;
+                    doc.head.appendChild(style);
                 }
 
-                html {
-                    scroll-padding-top: 18px !important;
-                }
-            `;
+            } catch (e) {
+                // Ignore iframe access errors
+            }
 
-            doc.head.appendChild(style);
-        }
-
-    } catch (error) {
-        console.log('Frame styling unavailable:', error);
-    }
-
-    updateAccount();
-
-});
-
-/* UPDATE LOGIN STATUS */
-function updateAccount() {
-
-    fetch('account_status.php', {
-        cache: 'no-store'
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Account status request failed');
-        }
-
-        return response.json();
-    })
-    .then(data => {
-
-        document.getElementById('welcomeText').textContent =
-            data.logged_in
-                ? 'Hi, ' + data.name + '!'
-                : 'Welcome, QCU student!';
-
-        document.getElementById('guestLinks').style.display =
-            data.logged_in ? 'none' : 'inline';
-
-        document.getElementById('userLinks').style.display =
-            data.logged_in ? 'inline' : 'none';
-
-        document.getElementById('navLogin').style.display =
-            data.logged_in ? 'none' : 'inline-flex';
-
-    })
-    .catch(error => {
-        console.log('Account update error:', error);
-    });
-
-}
-
-/* TOP MENU ACTIVE STATE */
-document.querySelectorAll('.nav-link').forEach(link => {
-
-    link.addEventListener('click', () => {
-
-        document.querySelectorAll('.nav-link').forEach(item => {
-            item.classList.remove('active');
+            updateAccount();
         });
 
-        link.classList.add('active');
 
-    });
+        // Update account information
+        function updateAccount() {
 
-});
-</script>
+            fetch('account_status.php', {
+                cache: 'no-store'
+            })
+
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Account status request failed');
+                }
+
+                return response.json();
+            })
+
+            .then(data => {
+
+                document.getElementById('welcomeText').textContent =
+                    data.logged_in
+                        ? 'Hi, ' + data.name + '!'
+                        : 'Welcome, QCU student!';
+
+                document.getElementById('guestLinks').style.display =
+                    data.logged_in ? 'none' : 'inline';
+
+                document.getElementById('userLinks').style.display =
+                    data.logged_in ? 'inline' : 'none';
+
+                document.getElementById('navLogin').style.display =
+                    data.logged_in ? 'none' : 'inline-flex';
+
+            })
+
+            .catch(() => {
+                // Keep current account display if request fails
+            });
+        }
+
+
+        // Active navigation link
+        document.querySelectorAll('.nav-link').forEach(link => {
+
+            link.addEventListener('click', () => {
+
+                document.querySelectorAll('.nav-link').forEach(item => {
+                    item.classList.remove('active');
+                });
+
+                link.classList.add('active');
+
+            });
+
+        });
+    </script>
 
 </body>
 </html>

@@ -1,84 +1,103 @@
 
 <?php
-session_start();
-require_once "db.php";
+require_once 'db.php';
+require_once 'auth.php';
 
-function e($value) {
-    return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
+if (empty($_SESSION['store_cart']) || !is_array($_SESSION['store_cart'])) {
+    $_SESSION['store_cart'] = [];
 }
 
-// PRODUCT IMAGE MAPPING
-function getProductImage($product) {
+// ADD TO CART
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add') {
+    tb_verify_csrf();
 
-    $imageName = trim($product["image"] ?? "");
+    $productId = (int)($_POST['product_id'] ?? 0);
+    $qty = max(1, min(20, (int)($_POST['quantity'] ?? 1)));
 
-    $imageMap = [
-        "chocolate frappe" => "chocolate_frappe.jpg",
-        "iced caramel latte" => "iced_caramel_latte.jpg",
-        "iced matcha latte" => "iced_matcha_latte.jpg",
-        "strawberry milk" => "strawberry_milk.jpg",
-        "classic milk tea" => "milktea.jpg",
-        "iced coffee" => "iced-coffee.jpg",
-        "burger" => "burger.jpg",
-        "french fries" => "fries.jpg"
-    ];
+    $stmt = $conn->prepare(
+        'SELECT id FROM store_products
+         WHERE id = ? AND is_available = 1
+         LIMIT 1'
+    );
 
-    // Use database image filename first
-    if (!empty($imageName)) {
-        $imageName = basename($imageName);
-    } else {
-        $productName = strtolower(trim($product["name"] ?? ""));
-        $imageName = $imageMap[$productName] ?? "";
+    $stmt->bind_param('i', $productId);
+    $stmt->execute();
+
+    $valid = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($valid) {
+        $_SESSION['store_cart'][$productId] = min(
+            99,
+            (int)($_SESSION['store_cart'][$productId] ?? 0) + $qty
+        );
     }
 
-    if (empty($imageName)) {
-        return "";
+    header('Location: store.php?added=1');
+    exit;
+}
+
+// GET PRODUCTS
+$products = $conn->query(
+    'SELECT id, name, description, price, image
+     FROM store_products
+     WHERE is_available = 1
+     ORDER BY name'
+);
+
+$cartCount = array_sum(array_map('intval', $_SESSION['store_cart']));
+
+
+// IMAGE PATH HANDLER
+function tb_store_get_image($storedImage, $productName)
+{
+    $storedImage = trim((string)$storedImage);
+
+    // Generate expected filename from product name.
+    $slug = strtolower(trim((string)$productName));
+    $slug = preg_replace('/[^a-z0-9]+/', '_', $slug);
+    $slug = trim($slug, '_');
+
+    $fallback = 'store-images/' . $slug . '.webp';
+
+    // Keep external image URLs.
+    if (
+        $storedImage !== '' &&
+        preg_match('~^https?://~i', $storedImage)
+    ) {
+        return $storedImage;
     }
 
-    // Check store-images folder first
-    $folders = ["store-images", "images"];
+    // Normalize Windows separators.
+    $storedImage = str_replace('\\', '/', $storedImage);
 
-    foreach ($folders as $folder) {
+    if ($storedImage !== '') {
 
-        $filePath = __DIR__ . "/" . $folder . "/" . $imageName;
+        // Remove leading slash for project-relative file checking.
+        $relative = ltrim($storedImage, '/');
 
-        if (is_file($filePath)) {
-            return $folder . "/" . rawurlencode($imageName);
+        // Avoid adding store-images twice.
+        if (strpos($relative, 'store-images/') !== 0) {
+            $relative = 'store-images/' . basename($relative);
+        }
+
+        // Use the database image if it exists.
+        if (is_file(__DIR__ . '/' . $relative)) {
+            return $relative;
         }
     }
 
-    // Try mapped filename if database filename does not exist
-    $productName = strtolower(trim($product["name"] ?? ""));
-    $mappedImage = $imageMap[$productName] ?? "";
-
-    if (!empty($mappedImage) && $mappedImage !== $imageName) {
-
-        foreach ($folders as $folder) {
-
-            $filePath = __DIR__ . "/" . $folder . "/" . $mappedImage;
-
-            if (is_file($filePath)) {
-                return $folder . "/" . rawurlencode($mappedImage);
-            }
-        }
+    // Try filename generated from product name.
+    if (is_file(__DIR__ . '/' . $fallback)) {
+        return $fallback;
     }
 
-    return "";
-}
+    // Return expected path as final attempt.
+    if ($storedImage !== '') {
+        return $relative;
+    }
 
-// GET AVAILABLE PRODUCTS
-$sql = "SELECT id, name, description, price, image
-        FROM store_products
-        WHERE is_available = 1
-        ORDER BY name ASC";
-
-$products = $conn->query($sql);
-
-// COUNT CART ITEMS
-$cartCount = 0;
-
-foreach (($_SESSION["store_cart"] ?? []) as $qty) {
-    $cartCount += (int)$qty;
+    return $fallback;
 }
 ?>
 
@@ -86,361 +105,395 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
 <html lang="en">
 
 <head>
-
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>Our Store | Tam-Bayan ng QCU</title>
+<title>Our Shop | Tam-Bayan ng QCU</title>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 
 <style>
 
-* {
+/* MAIN SHOP */
+.shop-wrap {
+    max-width: 1150px;
+    margin: 45px auto;
+    padding: 0 22px;
     box-sizing: border-box;
 }
 
-body {
-    font-family: 'DM Sans', sans-serif;
-    background: #faf8fc;
-    margin: 0;
-    color: #4e3868;
+/* HERO */
+.shop-hero {
+    padding: 42px;
+    border-radius: 24px;
+    background: linear-gradient(120deg, #f4effa, #f9edf5);
+    margin-bottom: 30px;
 }
 
-.store-page {
-    max-width: 1250px;
-    margin: 48px auto;
-    padding: 0 22px;
+.shop-hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
 }
 
-.store-heading {
-    margin-bottom: 28px;
-}
-
-.store-heading h1 {
-    font-family: 'Playfair Display', serif;
-    color: #4e3868;
-    font-size: 36px;
-    margin: 8px 0;
-}
-
-.store-heading p {
-    color: #777;
-}
-
-.store-top {
+/* SHOP HEADER */
+.shop-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 15px;
+    margin-bottom: 20px;
     flex-wrap: wrap;
-    margin-bottom: 25px;
 }
 
-.store-top a {
-    color: #4e3868;
-    text-decoration: none;
-    font-weight: 700;
-}
-
-.store-grid {
+/* PRODUCT GRID */
+.shop-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 22px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
 }
 
-.product-card {
-    background: white;
-    border: 1px solid #f0dce8;
+/* PRODUCT CARD */
+.shop-card {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+
+    display: flex;
+    flex-direction: column;
+
+    background: #fff;
+    border: 1px solid #eee5f6;
     border-radius: 18px;
-    overflow: hidden;
-    box-shadow: 0 8px 24px rgba(90,35,65,.07);
-    transition: transform .2s ease;
+    padding: 14px;
+
+    box-shadow: 0 8px 24px rgba(50, 30, 60, .05);
 }
 
-.product-card:hover {
-    transform: translateY(-5px);
-}
-
-/* PRODUCT IMAGE */
-
-.product-image-container {
-    width: 100%;
-    height: 220px;
-    overflow: hidden;
-    background: #f2eaf5;
-}
-
+/* PRODUCT IMAGE CONTAINER */
 .product-image {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
+    height: 190px;
+    flex: 0 0 190px;
+
+    overflow: hidden;
+    border-radius: 12px;
+    background: #f4effa;
 }
 
-.no-image {
+/* ACTUAL PRODUCT IMAGE */
+.product-image img {
+    display: block;
+
     width: 100%;
     height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: #999;
-    font-size: 14px;
-    background: #f2eaf5;
+
+    object-fit: cover;
+    object-position: center;
+
+    border: none;
+    border-radius: 12px;
 }
 
-/* PRODUCT DETAILS */
-
-.product-info {
-    padding: 17px;
+/* PRODUCT NAME */
+.shop-card h3 {
+    margin: 14px 0 5px;
+    line-height: 1.35;
+    min-height: 2.7em;
 }
 
-.product-info h3 {
+/* PRODUCT DESCRIPTION */
+.shop-card .product-description {
+    margin: 0;
+    min-height: 4.5em;
+
+    line-height: 1.5;
+    color: #77717e;
+
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+
+    overflow: hidden;
+}
+
+/* PRICE */
+.shop-price {
+    font-size: 1.15rem;
+    font-weight: 800;
     color: #4e3868;
-    margin: 0 0 7px;
-    font-family: 'Playfair Display', serif;
-    font-size: 19px;
-}
-
-.product-info p {
-    color: #777;
-    font-size: 14px;
-    line-height: 1.6;
-    min-height: 42px;
-}
-
-.product-price {
-    display: block;
-    color: #4e3868;
-    font-weight: 700;
-    font-size: 1.12rem;
     margin: 12px 0;
 }
 
-/* ADD TO CART */
-
-.product-form {
+/* QUANTITY AND ADD TO CART */
+.shop-card form {
     display: flex;
+    align-items: stretch;
     gap: 9px;
-    align-items: center;
+
+    width: 100%;
+    margin-top: auto;
+    padding-top: 12px;
 }
 
-.product-form input {
-    width: 64px;
-    padding: 10px;
-    border: 1px solid #ead6e2;
-    border-radius: 10px;
+.shop-card input[type="number"] {
+    box-sizing: border-box;
+
+    width: 65px;
+    min-width: 65px;
+    height: 42px;
+
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 9px;
 }
 
-.store-add {
+.shop-card form button {
     flex: 1;
-    border: 0;
-    border-radius: 22px;
-    padding: 11px 15px;
-    background: #4e3868;
-    color: white;
-    font-weight: 700;
-    cursor: pointer;
-    transition: .2s;
+    min-width: 0;
+    min-height: 42px;
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    white-space: nowrap;
 }
 
-.store-add:hover {
-    background: #362449;
+/* SUCCESS NOTICE */
+.notice {
+    padding: 12px 16px;
+    background: #eef8ef;
+    border-radius: 10px;
+    margin-bottom: 18px;
 }
 
-.store-note {
-    background: #fff4f8;
-    border: 1px solid #f1d8e4;
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin-bottom: 22px;
-    color: #704d68;
-}
-
-.empty-store {
-    text-align: center;
-    padding: 45px 20px;
-    background: white;
-    border-radius: 18px;
-    color: #777;
+/* TABLET */
+@media (max-width: 950px) {
+    .shop-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 /* MOBILE */
-
-@media (max-width: 600px) {
-
-    .store-heading h1 {
-        font-size: 29px;
-    }
-
-    .store-grid {
+@media (max-width: 680px) {
+    .shop-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
     }
 
-    .product-image-container {
-        height: 145px;
+    .shop-card {
+        padding: 10px;
     }
 
-    .product-info {
-        padding: 12px;
+    .product-image {
+        height: 155px;
+        flex-basis: 155px;
     }
 
-    .product-form {
-        flex-wrap: wrap;
+    .shop-card input[type="number"] {
+        width: 55px;
+        min-width: 55px;
     }
 
-    .store-add {
-        width: 100%;
+    .shop-card form {
+        gap: 6px;
+    }
+
+    .shop-card form button {
+        font-size: 12px;
+    }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 390px) {
+    .shop-grid {
+        grid-template-columns: 1fr;
     }
 }
 
 </style>
-
 </head>
 
 <body>
 
-<main class="store-page">
+<header class="navbar">
 
-    <div class="store-top">
+    <a href="index.php" class="brand">
+        Tam-Bayan <span class="brand-qcu">ng QCU</span>
+    </a>
 
-        <div class="store-heading">
+    <nav class="nav-links">
+        <a href="index.php">Home</a>
+        <a href="store.php" class="active">Our Shop</a>
+        <a href="tambayan.php">Tambayan</a>
+        <a href="store_cart.php">
+            My Cart (<?= (int)$cartCount ?>)
+        </a>
+    </nav>
 
-            <h1>Our Store</h1>
+</header>
 
-            <p>
-                Grab your favorite snacks and drinks while enjoying your vacant time!
-            </p>
 
+<main class="shop-wrap">
+
+    <!-- SHOP HERO -->
+    <section class="shop-hero">
+
+        <span class="eyebrow">TAM-BAYAN SHOP</span>
+
+        <h1>Order your favorites.</h1>
+
+        <p>
+            Browse our shop, add items to your cart,
+            then choose delivery or pickup at checkout.
+        </p>
+
+        <p style="margin-top:18px">
+            <a class="btn btn-primary" href="store_cart.php">
+                View Cart · <?= (int)$cartCount ?> item(s)
+            </a>
+        </p>
+
+    </section>
+
+
+    <!-- ADDED NOTICE -->
+    <?php if (isset($_GET['added'])): ?>
+
+        <div class="notice">
+            Added to your cart!
         </div>
 
+    <?php endif; ?>
+
+
+    <!-- SHOP TITLE -->
+    <div class="shop-top">
+
+        <h2>Shop Products</h2>
+
         <a href="store_cart.php">
-            View My Cart (<?= $cartCount ?>) →
+            Go to checkout →
         </a>
 
     </div>
 
-    <div class="store-note">
-        Find your favorite drinks and snacks here.
-        Choose your items and add them to your cart!
-    </div>
 
-    <?php if ($products && $products->num_rows > 0): ?>
+    <!-- PRODUCT GRID -->
+    <div class="shop-grid">
 
-        <div class="store-grid">
+        <?php if ($products && $products->num_rows > 0): ?>
 
-            <?php while ($product = $products->fetch_assoc()): ?>
+            <?php while ($p = $products->fetch_assoc()): ?>
 
                 <?php
-                    $imagePath = getProductImage($product);
+                $imagePath = tb_store_get_image(
+                    $p['image'] ?? '',
+                    $p['name'] ?? ''
+                );
                 ?>
 
-                <article class="product-card">
+                <article class="shop-card">
 
-                    <div class="product-image-container">
+                    <!-- PRODUCT IMAGE: NO EXTRA PLACEHOLDER BOX -->
+                    <?php if ($imagePath !== ''): ?>
 
-                        <?php if (!empty($imagePath)): ?>
+                        <div class="product-image">
 
                             <img
-                                src="<?= e($imagePath) ?>"
-                                alt="<?= e($product["name"]) ?>"
-                                class="product-image"
+                                src="<?= tb_e($imagePath) ?>"
+                                alt="<?= tb_e($p['name']) ?>"
                                 loading="lazy"
-                                onerror="this.parentElement.innerHTML='<div class=\'no-image\'>Image not available</div>';"
+                                onerror="this.parentElement.remove()"
                             >
 
-                        <?php else: ?>
+                        </div>
 
-                            <div class="no-image">
-                                Image not available
-                            </div>
+                    <?php endif; ?>
 
-                        <?php endif; ?>
 
-                    </div>
+                    <!-- PRODUCT NAME -->
+                    <h3>
+                        <?= tb_e($p['name']) ?>
+                    </h3>
 
-                    <div class="product-info">
 
-                        <h3>
-                            <?= e($product["name"]) ?>
-                        </h3>
+                    <!-- DESCRIPTION -->
+                    <p class="product-description">
+                        <?= tb_e($p['description']) ?>
+                    </p>
 
-                        <p>
-                            <?= e($product["description"]) ?>
-                        </p>
 
-                        <span class="product-price">
-                            ₱<?= number_format((float)$product["price"], 2) ?>
-                        </span>
+                    <!-- PRICE -->
+                    <p class="shop-price">
+                        ₱<?= number_format((float)$p['price'], 2) ?>
+                    </p>
 
-                        <form
-                            class="product-form"
-                            method="POST"
-                            action="store_cart.php"
+
+                    <!-- ADD TO CART -->
+                    <form method="post">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= tb_e(tb_csrf_token()) ?>"
                         >
 
-                            <input
-                                type="hidden"
-                                name="action"
-                                value="add"
-                            >
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="add"
+                        >
 
-                            <input
-                                type="hidden"
-                                name="product_id"
-                                value="<?= (int)$product["id"] ?>"
-                            >
+                        <input
+                            type="hidden"
+                            name="product_id"
+                            value="<?= (int)$p['id'] ?>"
+                        >
 
-                            <input
-                                type="number"
-                                name="quantity"
-                                value="1"
-                                min="1"
-                                max="20"
-                                required
-                                aria-label="Quantity"
-                            >
+                        <label
+                            class="sr-only"
+                            for="qty-<?= (int)$p['id'] ?>"
+                        >
+                            Quantity
+                        </label>
 
-                            <button
-                                class="store-add"
-                                type="submit"
-                            >
-                                Add to Cart +
-                            </button>
+                        <input
+                            id="qty-<?= (int)$p['id'] ?>"
+                            type="number"
+                            name="quantity"
+                            min="1"
+                            max="20"
+                            value="1"
+                        >
 
-                        </form>
+                        <button
+                            class="btn btn-primary"
+                            type="submit"
+                        >
+                            Add to Cart
+                        </button>
 
-                    </div>
+                    </form>
 
                 </article>
 
             <?php endwhile; ?>
 
-        </div>
-
-    <?php else: ?>
-
-        <div class="empty-store">
-
-            <h2>Our Store is Preparing!</h2>
+        <?php else: ?>
 
             <p>
-                Please check back soon for our available drinks and snacks.
+                No products are available yet.
+                Please check back soon.
             </p>
 
-        </div>
+        <?php endif; ?>
 
-    <?php endif; ?>
+    </div>
 
 </main>
 
 </body>
 </html>
-
-<?php
-$conn->close();
-?>

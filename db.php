@@ -1,8 +1,8 @@
 <?php
-$host = "sql304.infinityfree.com";
-$username = "if0_43202198";
-$password = "PRomise0";
-$database = "if0_43202198_tambayanngqcu";
+$host = "localhost";
+$username = "root";
+$password = "";
+$database = "tambayan_qcu";
 
 $conn = new mysqli($host, $username, $password, $database);
 
