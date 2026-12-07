@@ -1318,4 +1318,70 @@ h3 {
     }
 }
 
+/* FORCE CENTER ALIGNMENT */
 
+.hero,
+.section-heading,
+.about-section,
+.orders-heading,
+.orders-empty,
+.empty-state {
+    text-align: center !important;
+}
+
+.hero {
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.hero h1,
+.hero > p {
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+
+.section-heading {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.my-orders-main,
+.details-main {
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+
+.orders-heading {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* CENTER BUTTONS */
+
+.hero .btn,
+.orders-empty .btn {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* CENTER NAVIGATION */
+
+.navbar {
+    justify-content: space-between !important;
+}
+
+.nav-links {
+    justify-content: center !important;
+}
+
+/* CENTER EMPTY CONTENT */
+
+.empty-state,
+.orders-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
