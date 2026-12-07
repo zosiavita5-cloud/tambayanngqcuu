@@ -7,6 +7,48 @@ tb_require_login();
 
 $userId = (int) $_SESSION['tb_user_id'];
 
+// Generate CSRF token
+if (empty($_SESSION['cancel_order_token'])) {
+    $_SESSION['cancel_order_token'] = bin2hex(random_bytes(32));
+}
+
+// Handle order cancellation
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($_POST['action'] ?? '') === 'cancel_order'
+) {
+    $token = $_POST['cancel_order_token'] ?? '';
+
+    if (!hash_equals($_SESSION['cancel_order_token'], $token)) {
+        die('Invalid request.');
+    }
+
+    $orderId = (int) ($_POST['order_id'] ?? 0);
+
+    $cancelStmt = $conn->prepare("
+        UPDATE store_orders
+        SET status = 'Cancelled'
+        WHERE id = ?
+        AND customer_user_id = ?
+        AND status = 'Pending'
+    ");
+
+    $cancelStmt->bind_param("ii", $orderId, $userId);
+    $cancelStmt->execute();
+
+    if ($cancelStmt->affected_rows > 0) {
+        $_SESSION['order_message'] = 'Your order has been cancelled successfully.';
+    } else {
+        $_SESSION['order_message'] = 'This order can no longer be cancelled.';
+    }
+
+    $cancelStmt->close();
+
+    header("Location: my_orders.php");
+    exit;
+}
+
+// Get customer's orders
 $stmt = $conn->prepare("
     SELECT *
     FROM store_orders
@@ -147,6 +189,20 @@ function order_status_class($status) {
             color: #8a8094;
             font-size: 14px;
             line-height: 1.7;
+        }
+
+        /* NOTIFICATION */
+        .order-message {
+            width: 100%;
+            max-width: 850px;
+            margin: 0 auto 22px;
+            padding: 14px 18px;
+            background: #f1eaf8;
+            color: #4e3868;
+            border: 1px solid #e4d8ef;
+            border-radius: 10px;
+            font-size: 13px;
+            line-height: 1.6;
         }
 
         /* ORDER LIST */
@@ -340,6 +396,31 @@ function order_status_class($status) {
             line-height: 1.7;
         }
 
+        /* CANCEL ORDER */
+        .cancel-order-form {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .cancel-order-btn {
+            padding: 11px 21px;
+            border: 1px solid #d77b86;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #bd5260;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .cancel-order-btn:hover {
+            background: #bd5260;
+            color: #ffffff;
+        }
+
         /* EMPTY STATE */
         .orders-empty {
             width: 100%;
@@ -475,6 +556,13 @@ function order_status_class($status) {
         <p>Keep track of your purchases and check the latest status of your orders.</p>
     </div>
 
+    <?php if (!empty($_SESSION['order_message'])): ?>
+        <div class="order-message">
+            <?= htmlspecialchars($_SESSION['order_message']) ?>
+        </div>
+        <?php unset($_SESSION['order_message']); ?>
+    <?php endif; ?>
+
     <?php if ($orders->num_rows > 0): ?>
 
         <div class="orders-list">
@@ -532,7 +620,7 @@ function order_status_class($status) {
 
                         <ul class="my-order-items">
                             <?php
-                            $orderId = (int)$order['id'];
+                            $currentOrderId = (int)$order['id'];
 
                             $itemStmt = $conn->prepare("
                                 SELECT product_name, quantity, unit_price, subtotal
@@ -541,7 +629,7 @@ function order_status_class($status) {
                                 ORDER BY id ASC
                             ");
 
-                            $itemStmt->bind_param("i", $orderId);
+                            $itemStmt->bind_param("i", $currentOrderId);
                             $itemStmt->execute();
                             $items = $itemStmt->get_result();
 
@@ -586,6 +674,24 @@ function order_status_class($status) {
                             <?php endif; ?>
                         </p>
                     </div>
+
+                    <?php if ($order['status'] === 'Pending'): ?>
+                        <form method="POST" class="cancel-order-form"
+                              onsubmit="return confirm('Are you sure you want to cancel this order?');">
+
+                            <input type="hidden" name="action" value="cancel_order">
+
+                            <input type="hidden" name="order_id"
+                                   value="<?= (int)$order['id'] ?>">
+
+                            <input type="hidden" name="cancel_order_token"
+                                   value="<?= htmlspecialchars($_SESSION['cancel_order_token']) ?>">
+
+                            <button type="submit" class="cancel-order-btn">
+                                Cancel Order
+                            </button>
+                        </form>
+                    <?php endif; ?>
 
                 </article>
 
