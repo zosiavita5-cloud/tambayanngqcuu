@@ -1068,320 +1068,360 @@ h3 {
     font-size: 0.8rem;
 }
 
-/* MY ORDERS */
+
+/* =========================================
+   MY ORDERS - LIVE WEBSITE CENTER FIX
+========================================= */
 
 .my-orders-main {
-    width: min(950px, 90%);
-    margin: 40px auto 65px;
+    display: block;
+    width: 90% !important;
+    max-width: 1000px !important;
+    margin: 45px auto 70px !important;
+    padding: 0;
+    box-sizing: border-box;
 }
 
+/* HEADING */
+
 .orders-heading {
-    margin-bottom: 30px;
+    display: block;
+    width: 100%;
+    max-width: 750px;
+    margin: 0 auto 38px !important;
+    text-align: center !important;
+}
+
+.orders-heading .eyebrow {
+    display: block;
+    text-align: center;
 }
 
 .orders-heading h1 {
-    font-size: clamp(2rem, 4vw, 3rem);
+    width: 100%;
+    text-align: center !important;
+    margin: 0 auto 12px;
 }
 
+.orders-heading h1 span {
+    color: #a27ab7;
+    font-style: italic;
+}
+
+.orders-heading p {
+    max-width: 600px;
+    margin: 0 auto !important;
+    text-align: center !important;
+}
+
+/* ORDER LIST */
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 850px;
+    margin: 0 auto !important;
+    gap: 25px;
+}
+
+/* ORDER CARD */
+
 .order-card {
-    padding: 23px;
-    border-radius: 18px;
-    box-shadow: 0 6px 22px rgba(82, 54, 110, 0.07);
+    display: block;
+    width: 100%;
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid #eee5f6;
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(82, 54, 110, 0.08);
+}
+
+/* ORDER HEADER */
+
+.order-card-header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    gap: 15px;
 }
 
 .order-card-header h2 {
-    font-size: 1.4rem;
+    color: #4e3868;
+    font-size: 1.5rem;
 }
+
+.order-date {
+    margin-top: 5px;
+    font-size: 0.82rem;
+    color: #82758d;
+}
+
+.order-label {
+    display: block;
+    margin-bottom: 6px;
+    color: #82758d;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+/* STATUS */
 
 .status-badge {
-    padding: 7px 13px;
-    font-size: 0.74rem;
+    display: inline-block;
+    padding: 8px 16px;
+    border-radius: 30px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-align: center;
 }
 
+.status-pending {
+    color: #946b28;
+    background: #fff5dc;
+}
+
+.status-accepted {
+    color: #536eaa;
+    background: #edf2ff;
+}
+
+.status-preparing {
+    color: #9a6a36;
+    background: #fff0df;
+}
+
+.status-ready-for-pickup,
+.status-shipped {
+    color: #6c5596;
+    background: #f1eaff;
+}
+
+.status-out-for-delivery {
+    color: #397b8d;
+    background: #e5f7fb;
+}
+
+.status-delivered,
+.status-completed {
+    color: #39794d;
+    background: #e9f7ed;
+}
+
+.status-cancelled {
+    color: #a34c60;
+    background: #fcebf0;
+}
+
+/* DIVIDER */
+
+.order-divider {
+    width: 100%;
+    height: 1px;
+    margin: 22px 0;
+    background: #eee5f6;
+}
+
+/* ORDER DETAILS */
+
 .order-details-grid {
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 15px;
 }
 
 .order-details-grid > div {
-    padding: 13px;
-    border-radius: 12px;
+    min-width: 0;
+    padding: 16px;
+    background: #fdfbff;
+    border: 1px solid #eee5f6;
+    border-radius: 13px;
 }
 
+.order-details-grid strong {
+    color: #4e3868;
+    font-size: 0.95rem;
+}
+
+.order-details-grid .order-total {
+    color: #9678b8;
+    font-size: 1.1rem;
+}
+
+/* DELIVERY ADDRESS AND NOTE */
+
 .order-extra {
-    padding: 13px;
+    width: 100%;
+    margin-top: 16px;
+    padding: 16px;
+    box-sizing: border-box;
+    background: #f4effa;
+    border-radius: 13px;
+}
+
+.order-extra p {
+    color: #41364b;
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+}
+
+/* ITEMS */
+
+.order-items-section {
+    width: 100%;
+    margin-top: 25px;
+}
+
+.order-items-section h3 {
+    margin-bottom: 13px;
+    color: #4e3868;
+}
+
+.my-order-items {
+    width: 100%;
+    list-style: none;
+    border: 1px solid #eee5f6;
+    border-radius: 13px;
+    overflow: hidden;
 }
 
 .my-order-items li {
-    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #eee5f6;
 }
+
+.my-order-items li:last-child {
+    border-bottom: none;
+}
+
+.my-order-items li div {
+    display: flex;
+    flex-direction: column;
+}
+
+.my-order-items li strong {
+    color: #4e3868;
+    font-size: 0.9rem;
+}
+
+.my-order-items li span {
+    color: #82758d;
+    font-size: 0.8rem;
+}
+
+/* STATUS MESSAGE */
 
 .order-status-note {
-    padding: 13px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 22px;
+    padding: 15px;
+    box-sizing: border-box;
+    background: linear-gradient(135deg, #f5effb, #fcf1f8);
+    border-radius: 13px;
 }
 
-/* ABOUT SECTION */
-
-.about-section {
-    padding: 65px 6%;
+.order-status-note p {
+    color: #4e3868;
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
-/* FOOTER */
-
-.footer {
-    padding: 30px 6%;
+.status-dot {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #9678b8;
 }
 
-/* TABLET */
+/* EMPTY ORDERS */
 
-@media (max-width: 1000px) {
+.orders-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 650px;
+    margin: 0 auto !important;
+    padding: 55px 25px;
+    box-sizing: border-box;
+    text-align: center !important;
+    background: #ffffff;
+    border: 1px solid #eee5f6;
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(82, 54, 110, 0.08);
+}
 
-    .places-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+.orders-empty h2,
+.orders-empty p {
+    text-align: center !important;
+}
 
-    .shop-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .navbar {
-        padding: 13px 4%;
-    }
-
-    .nav-links {
-        gap: 13px;
-    }
+.orders-empty p {
+    margin: 10px auto 22px;
 }
 
 /* MOBILE */
 
 @media (max-width: 650px) {
 
-    .navbar {
-        position: relative;
-        flex-direction: column;
-        align-items: center;
-        padding: 14px 4%;
-        gap: 10px;
+    .my-orders-main {
+        width: 92% !important;
+        margin: 30px auto 45px !important;
     }
 
-    .brand {
-        font-size: 1.2rem;
+    .orders-heading {
+        margin-bottom: 27px !important;
     }
 
-    .nav-links {
+    .orders-heading h1 {
+        font-size: 2.2rem;
+    }
+
+    .orders-list {
         width: 100%;
-        justify-content: center;
-        gap: 8px 15px;
-    }
-
-    .nav-links a {
-        font-size: 0.8rem;
-    }
-
-    .hero {
-        min-height: 380px;
-        padding: 55px 5%;
-    }
-
-    .hero h1 {
-        font-size: 2.1rem;
-    }
-
-    .hero > p {
-        font-size: 0.9rem;
-    }
-
-    .explore-section {
-        padding: 45px 5%;
-    }
-
-    .places-grid {
-        grid-template-columns: 1fr;
         gap: 18px;
     }
 
-    .place-image-wrap {
-        height: 215px;
+    .order-card {
+        width: 100%;
+        padding: 18px;
     }
 
-    .place-content {
-        padding: 17px;
-    }
-
-    .search-form {
+    .order-card-header {
+        align-items: flex-start;
         flex-direction: column;
-        align-items: stretch;
     }
 
-    .search-input-wrap {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .search-form select,
-    .search-form .btn {
-        width: 100%;
-    }
-
-    .shop-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-    }
-
-    .shop-card {
-        padding: 11px;
-    }
-
-    .product-image {
-        height: 145px;
-    }
-
-    .shop-card h3 {
-        font-size: 1rem;
-    }
-
-    .shop-card form {
-        flex-wrap: wrap;
-    }
-
-    .shop-card form input {
-        width: 100%;
-    }
-
-    .shop-card form button {
-        width: 100%;
-    }
-
-    .details-main,
-    .my-orders-main {
-        width: 92%;
-        margin: 28px auto 45px;
-    }
-
-    .details-content {
-        padding: 20px;
-    }
-
-    .details-image {
-        height: 220px;
-    }
-
-    .details-info-grid,
     .order-details-grid {
         grid-template-columns: 1fr;
     }
 
-    .order-card {
-        padding: 17px;
-    }
-
-    .order-card-header {
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    .order-card-header h2 {
-        font-size: 1.3rem;
-    }
-
     .my-order-items li {
-        flex-wrap: wrap;
+        align-items: flex-start;
     }
 
-    .about-section {
-        padding: 50px 5%;
-    }
-
-    .footer {
-        padding: 25px 5%;
+    .orders-empty {
+        padding: 40px 18px;
     }
 }
 
-/* SMALL MOBILE */
 
-@media (max-width: 380px) {
-
-    .shop-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .product-image {
-        height: 200px;
-    }
-
-    .hero h1 {
-        font-size: 1.8rem;
-    }
-
-    .nav-links {
-        gap: 8px 12px;
-    }
-}
-
-/* FORCE CENTER ALIGNMENT */
-
-.hero,
-.section-heading,
-.about-section,
-.orders-heading,
-.orders-empty,
-.empty-state {
-    text-align: center !important;
-}
-
-.hero {
-    align-items: center !important;
-    justify-content: center !important;
-}
-
-.hero h1,
-.hero > p {
-    margin-left: auto !important;
-    margin-right: auto !important;
-}
-
-.section-heading {
-    width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.my-orders-main,
-.details-main {
-    margin-left: auto !important;
-    margin-right: auto !important;
-}
-
-.orders-heading {
-    width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-/* CENTER BUTTONS */
-
-.hero .btn,
-.orders-empty .btn {
-    margin-left: auto;
-    margin-right: auto;
-}
-
-/* CENTER NAVIGATION */
-
-.navbar {
-    justify-content: space-between !important;
-}
-
-.nav-links {
-    justify-content: center !important;
-}
-
-/* CENTER EMPTY CONTENT */
-
-.empty-state,
-.orders-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
