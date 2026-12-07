@@ -7,6 +7,29 @@ function e($value) {
     return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
 }
 
+// Match product names with existing store image filenames
+function getProductImage($product) {
+
+    $imageName = trim($product["image"] ?? "");
+
+    // Use database filename if available
+    if (!empty($imageName)) {
+        return basename($imageName);
+    }
+
+    // Automatic matching if database image is empty
+    $imageMap = [
+        "chocolate frappe" => "chocolate_frappe.jpg",
+        "iced caramel latte" => "iced_caramel_latte.jpg",
+        "iced matcha latte" => "iced_matcha_latte.jpg",
+        "strawberry milk" => "strawberry_milk.jpg"
+    ];
+
+    $productName = strtolower(trim($product["name"] ?? ""));
+
+    return $imageMap[$productName] ?? "";
+}
+
 // Get available store products
 $sql = "SELECT id, name, description, price, image
         FROM store_products
@@ -22,9 +45,12 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     $cartCount += (int)$qty;
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -38,6 +64,7 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     <link rel="stylesheet" href="style.css">
 
     <style>
+
         * {
             box-sizing: border-box;
         }
@@ -103,11 +130,30 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
             transform: translateY(-5px);
         }
 
-        .product-card img {
+        /* PRODUCT IMAGE */
+
+        .product-image-container {
             width: 100%;
             height: 220px;
+            overflow: hidden;
+            background: #f2eaf5;
+        }
+
+        .product-image {
+            width: 100%;
+            height: 100%;
             object-fit: cover;
             display: block;
+        }
+
+        .no-image {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #999;
+            font-size: 14px;
             background: #f2eaf5;
         }
 
@@ -182,6 +228,7 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
         }
 
         @media (max-width: 600px) {
+
             .store-heading h1 {
                 font-size: 29px;
             }
@@ -191,7 +238,7 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
                 gap: 12px;
             }
 
-            .product-card img {
+            .product-image-container {
                 height: 145px;
             }
 
@@ -207,7 +254,9 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
                 width: 100%;
             }
         }
+
     </style>
+
 </head>
 
 <body>
@@ -219,12 +268,17 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     </a>
 
     <nav class="nav-links">
+
         <a href="index.php">Home</a>
+
         <a href="store.php">Our Store</a>
+
         <a href="index.php#tambayan">Tambayan</a>
+
         <a href="store_cart.php">
             My Cart (<?= $cartCount ?>)
         </a>
+
     </nav>
 
 </header>
@@ -234,8 +288,13 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     <div class="store-top">
 
         <div class="store-heading">
+
             <h1>Our Store</h1>
-            <p>Grab your favorite snacks and drinks while enjoying your vacant time!</p>
+
+            <p>
+                Grab your favorite snacks and drinks while enjoying your vacant time!
+            </p>
+
         </div>
 
         <a href="store_cart.php">
@@ -245,7 +304,8 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     </div>
 
     <div class="store-note">
-        Find your favorite drinks and snacks here. Choose your items and add them to your cart!
+        Find your favorite drinks and snacks here.
+        Choose your items and add them to your cart!
     </div>
 
     <?php if ($products && $products->num_rows > 0): ?>
@@ -254,33 +314,47 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
 
             <?php while ($product = $products->fetch_assoc()): ?>
 
+                <?php
+                    $imageName = getProductImage($product);
+
+                    $imagePath = "/store-images/" . rawurlencode($imageName);
+
+                    $imageExists = !empty($imageName)
+                        && is_file(__DIR__ . "/store-images/" . $imageName);
+                ?>
+
                 <article class="product-card">
 
-                    <?php
-                    $imageName = basename(trim($product["image"] ?? ""));
-                    $imagePath = "store-images/" . rawurlencode($imageName);
-                    ?>
+                    <!-- PRODUCT IMAGE -->
 
-                    <?php if (!empty($imageName)): ?>
+                    <div class="product-image-container">
 
-                        <img
-                            src="<?= e($imagePath) ?>"
-                            alt="<?= e($product["name"]) ?>"
-                            loading="lazy"
-                            onerror="this.style.display='none';"
-                        >
+                        <?php if ($imageExists): ?>
 
-                    <?php else: ?>
+                            <img
+                                src="<?= e($imagePath) ?>"
+                                alt="<?= e($product["name"]) ?>"
+                                class="product-image"
+                                loading="lazy"
+                            >
 
-                        <div style="height:220px;display:grid;place-items:center;color:#999;background:#f2eaf5;">
-                            Image not available
-                        </div>
+                        <?php else: ?>
 
-                    <?php endif; ?>
+                            <div class="no-image">
+                                Image not available
+                            </div>
+
+                        <?php endif; ?>
+
+                    </div>
+
+                    <!-- PRODUCT DETAILS -->
 
                     <div class="product-info">
 
-                        <h3><?= e($product["name"]) ?></h3>
+                        <h3>
+                            <?= e($product["name"]) ?>
+                        </h3>
 
                         <p>
                             <?= e($product["description"]) ?>
@@ -289,6 +363,8 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
                         <span class="product-price">
                             ₱<?= number_format((float)$product["price"], 2) ?>
                         </span>
+
+                        <!-- ADD TO CART -->
 
                         <form
                             class="product-form"
@@ -338,8 +414,13 @@ foreach (($_SESSION["store_cart"] ?? []) as $qty) {
     <?php else: ?>
 
         <div class="empty-store">
+
             <h2>Our Store is Preparing!</h2>
-            <p>Please check back soon for our available drinks and snacks.</p>
+
+            <p>
+                Please check back soon for our available drinks and snacks.
+            </p>
+
         </div>
 
     <?php endif; ?>
