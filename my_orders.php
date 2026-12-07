@@ -33,6 +33,7 @@ function order_status_class($status) {
         : 'pending';
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,7 +62,7 @@ function order_status_class($status) {
             color: inherit;
         }
 
-        /* NAVBAR */
+        /* NAVIGATION */
         .navbar {
             width: 100%;
             min-height: 75px;
@@ -98,7 +99,7 @@ function order_status_class($status) {
             color: #74677f;
             font-size: 14px;
             font-weight: 600;
-            transition: 0.2s ease;
+            transition: color 0.2s ease;
         }
 
         .nav-links a:hover,
@@ -123,11 +124,11 @@ function order_status_class($status) {
         }
 
         .eyebrow {
-            display: inline-block;
+            display: block;
             color: #9278b2;
             font-size: 11px;
             font-weight: 700;
-            letter-spacing: 3px;
+            letter-spacing: 2px;
             margin-bottom: 12px;
         }
 
@@ -162,9 +163,9 @@ function order_status_class($status) {
             width: 100%;
             background: #ffffff;
             border: 1px solid #ece4f3;
-            border-radius: 20px;
+            border-radius: 16px;
             padding: 28px;
-            box-shadow: 0 8px 25px rgba(78, 56, 104, 0.06);
+            box-shadow: 0 6px 20px rgba(78, 56, 104, 0.05);
         }
 
         .order-card-header {
@@ -179,7 +180,7 @@ function order_status_class($status) {
             color: #9b8eaa;
             font-size: 10px;
             font-weight: 700;
-            letter-spacing: 1.5px;
+            letter-spacing: 1.3px;
             margin-bottom: 7px;
         }
 
@@ -195,11 +196,11 @@ function order_status_class($status) {
             font-size: 12px;
         }
 
-        /* STATUS BADGES */
+        /* ORDER STATUS */
         .status-badge {
             display: inline-block;
-            padding: 9px 16px;
-            border-radius: 30px;
+            padding: 8px 15px;
+            border-radius: 20px;
             font-size: 11px;
             font-weight: 700;
             white-space: nowrap;
@@ -273,7 +274,7 @@ function order_status_class($status) {
             margin-top: 22px;
             padding: 15px 17px;
             background: #faf8fc;
-            border-radius: 12px;
+            border-radius: 10px;
         }
 
         .order-extra p {
@@ -283,7 +284,7 @@ function order_status_class($status) {
             overflow-wrap: anywhere;
         }
 
-        /* ITEMS */
+        /* ORDERED ITEMS */
         .order-items-section {
             margin-top: 25px;
         }
@@ -327,22 +328,10 @@ function order_status_class($status) {
 
         /* STATUS MESSAGE */
         .order-status-note {
-            display: flex;
-            align-items: flex-start;
-            gap: 11px;
             margin-top: 23px;
             padding: 15px;
             background: #f5f0fa;
-            border-radius: 12px;
-        }
-
-        .status-dot {
-            width: 9px;
-            height: 9px;
-            min-width: 9px;
-            margin-top: 5px;
-            border-radius: 50%;
-            background: #9278b2;
+            border-radius: 10px;
         }
 
         .order-status-note p {
@@ -360,27 +349,8 @@ function order_status_class($status) {
             text-align: center;
             background: #ffffff;
             border: 1px solid #ece4f3;
-            border-radius: 20px;
-            box-shadow: 0 8px 25px rgba(78, 56, 104, 0.06);
-        }
-
-        .empty-icon {
-            width: 65px;
-            height: 65px;
-            margin: 0 auto 20px;
-            border-radius: 50%;
-            background: #f1eaf8;
-            position: relative;
-        }
-
-        .empty-icon::after {
-            content: "♡";
-            position: absolute;
-            inset: 0;
-            display: grid;
-            place-items: center;
-            color: #8064a2;
-            font-size: 30px;
+            border-radius: 16px;
+            box-shadow: 0 6px 20px rgba(78, 56, 104, 0.05);
         }
 
         .orders-empty h2 {
@@ -402,15 +372,14 @@ function order_status_class($status) {
             padding: 12px 25px;
             color: #ffffff;
             background: #8064a2;
-            border-radius: 30px;
+            border-radius: 25px;
             font-size: 13px;
             font-weight: 700;
-            transition: 0.2s ease;
+            transition: background 0.2s ease;
         }
 
         .btn-primary:hover {
             background: #4e3868;
-            transform: translateY(-2px);
         }
 
         /* FOOTER */
@@ -595,7 +564,6 @@ function order_status_class($status) {
                     </div>
 
                     <div class="order-status-note">
-                        <span class="status-dot"></span>
                         <p>
                             <?php if ($order['status'] === 'Pending'): ?>
                                 Your order has been received and is waiting for confirmation.
@@ -628,7 +596,6 @@ function order_status_class($status) {
     <?php else: ?>
 
         <section class="orders-empty">
-            <div class="empty-icon"></div>
             <h2>No orders yet</h2>
             <p>Your Shop orders will appear here once you place an order.</p>
             <a href="store.php" class="btn-primary">Explore the Shop</a>
