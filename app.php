@@ -26,9 +26,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
     >
 
     <style>
-        /* =========================
-           GLOBAL STYLES
-        ========================= */
+        /* GLOBAL STYLES */
 
         :root {
             --purple: #8064a2;
@@ -51,9 +49,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             overflow: hidden;
         }
 
-        /* =========================
-           TOP HEADER
-        ========================= */
+        /* TOP HEADER */
 
         .topbar {
             height: 70px;
@@ -78,9 +74,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             color: var(--purple);
         }
 
-        /* =========================
-           ACCOUNT LINKS
-        ========================= */
+        /* ACCOUNT LINKS */
 
         .account {
             display: flex;
@@ -112,9 +106,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             color: var(--deep);
         }
 
-        /* =========================
-           MAIN NAVIGATION
-        ========================= */
+        /* MAIN NAVIGATION */
 
         .main-nav {
             min-height: 62px;
@@ -162,9 +154,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             padding: 12px 22px;
         }
 
-        /* =========================
-           MAIN CONTENT / IFRAME
-        ========================= */
+        /* MAIN CONTENT / IFRAME */
 
         .content {
             width: 100%;
@@ -179,11 +169,10 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             background: #fcfaff;
         }
 
-        /* =========================
-           RESPONSIVE DESIGN
-        ========================= */
+        /* RESPONSIVE DESIGN */
 
         @media (max-width: 700px) {
+
             .topbar {
                 height: 62px;
                 padding: 0 14px;
@@ -230,9 +219,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
 
 <body>
 
-    <!-- =========================
-         TOP HEADER
-    ========================= -->
+    <!-- TOP HEADER -->
 
     <header class="topbar">
 
@@ -250,6 +237,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             </span>
 
             <!-- Guest Account Links -->
+
             <span
                 id="guestLinks"
                 style="<?= $loggedIn ? 'display:none' : '' ?>"
@@ -264,6 +252,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             </span>
 
             <!-- Logged-in Account Links -->
+
             <span
                 id="userLinks"
                 style="<?= $loggedIn ? '' : 'display:none' ?>"
@@ -274,16 +263,13 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             </span>
 
         </div>
+
     </header>
 
 
-    <!-- =========================
-         MAIN NAVIGATION
-    ========================= -->
+    <!-- MAIN NAVIGATION -->
 
     <nav class="main-nav">
-
-
 
         <a
             class="nav-link"
@@ -309,15 +295,28 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             My Cart
         </a>
 
+        <!-- NEW: CUSTOMER ORDER STATUS -->
+
+        <a
+            class="nav-link"
+            href="my_orders.php"
+            target="contentFrame"
+        >
+            My Orders
+        </a>
+
         <a
             class="nav-link"
             href="tambayan.php"
             target="contentFrame"
         >
-             Tambayan near QCU
+            Tambayan near QCU
         </a>
 
+        <!-- ADMIN ORDERS -->
+
         <?php if ($isAdmin): ?>
+
             <a
                 class="nav-link"
                 href="admin_orders.php"
@@ -325,7 +324,10 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             >
                 Admin Orders
             </a>
+
         <?php endif; ?>
+
+        <!-- GUEST LOGIN -->
 
         <a
             class="nav-link"
@@ -340,9 +342,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
     </nav>
 
 
-    <!-- =========================
-         PAGE CONTENT
-    ========================= -->
+    <!-- PAGE CONTENT -->
 
     <main class="content">
 
@@ -356,19 +356,22 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
     </main>
 
 
-    <!-- =========================
-         JAVASCRIPT
-    ========================= -->
+    <!-- JAVASCRIPT -->
 
     <script>
+
         const frame = document.getElementById('contentFrame');
 
         // Hide the inner navbar inside iframe pages
+
         frame.addEventListener('load', () => {
+
             try {
+
                 const doc = frame.contentDocument;
 
                 if (doc && doc.head && !doc.getElementById('app-frame-style')) {
+
                     const style = doc.createElement('style');
 
                     style.id = 'app-frame-style';
@@ -384,6 +387,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
                     `;
 
                     doc.head.appendChild(style);
+
                 }
 
             } catch (e) {
@@ -391,10 +395,12 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             }
 
             updateAccount();
+
         });
 
 
-        // Update account information
+        // UPDATE ACCOUNT INFORMATION
+
         function updateAccount() {
 
             fetch('account_status.php', {
@@ -402,11 +408,13 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             })
 
             .then(response => {
+
                 if (!response.ok) {
                     throw new Error('Account status request failed');
                 }
 
                 return response.json();
+
             })
 
             .then(data => {
@@ -430,10 +438,12 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             .catch(() => {
                 // Keep current account display if request fails
             });
+
         }
 
 
-        // Active navigation link
+        // ACTIVE NAVIGATION LINK
+
         document.querySelectorAll('.nav-link').forEach(link => {
 
             link.addEventListener('click', () => {
@@ -447,6 +457,7 @@ $isAdmin = $loggedIn && tb_is_admin($conn);
             });
 
         });
+
     </script>
 
 </body>
