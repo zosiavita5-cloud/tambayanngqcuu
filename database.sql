@@ -1,18 +1,6 @@
 UPDATE places
-SET image = 'sm-novaliches.jpg'
-WHERE name = 'SM City Novaliches';
-
-UPDATE places
-SET image = 'robinsons-novaliches.jpg'
-WHERE name = 'Robinsons Novaliches';
-
-UPDATE places
-SET image = 'sm-fairview.jpg'
-WHERE name = 'SM City Fairview';
-
-UPDATE places
 SET image = 'indulge-mnl.jpg'
-WHERE name = 'Indulge MNL';
+WHERE name = 'Jill's Cafe';
 
 UPDATE places
 SET image = 'v-coffee.jpg'

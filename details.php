@@ -105,14 +105,6 @@ $categoryName = $categoryNames[$place["category"]] ?? "Tambayan";
 
             <h1><?= e($place["name"]) ?></h1>
 
-            <p class="details-address">
-                ⌖ <?= e($place["address"]) ?>
-            </p>
-
-            <p class="details-description">
-                <?= nl2br(e($place["description"] ?: "No description available yet.")) ?>
-            </p>
-
             <div class="details-info-grid">
                 <div class="detail-info-box">
                     <span class="info-label">OPENING HOURS</span>

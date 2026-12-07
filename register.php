@@ -1,0 +1,13 @@
+<?php
+require_once 'db.php';require_once 'auth.php';
+if(tb_is_logged_in()){header('Location: index.php');exit;}
+$error='';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ $name=trim($_POST['full_name']??'');$email=strtolower(trim($_POST['email']??''));$password=$_POST['password']??'';$confirm=$_POST['confirm_password']??'';
+ if($name===''||mb_strlen($name)>120||!filter_var($email,FILTER_VALIDATE_EMAIL)){$error='Please enter your name and a valid email address.';}
+ elseif(strlen($password)<8){$error='Your password must be at least 8 characters.';}
+ elseif($password!==$confirm){$error='The passwords do not match.';}
+ else{$hash=password_hash($password,PASSWORD_DEFAULT);$stmt=$conn->prepare('INSERT INTO tb_users (full_name,email,password_hash) VALUES (?,?,?)');$stmt->bind_param('sss',$name,$email,$hash);if($stmt->execute()){session_regenerate_id(true);$_SESSION['tb_user_id']=$conn->insert_id;$_SESSION['tb_user_name']=$name;header('Location: index.php');exit;}else{$error=$conn->errno===1062?'That email is already registered.':'Unable to create your account. Please try again.';}$stmt->close();}
+}
+?>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign up | Tam-Bayan ng QCU</title><link rel="stylesheet" href="style.css"><style>.auth-wrap{max-width:500px;margin:42px auto;padding:0 20px}.auth-card{background:#fff;border:1px solid #eee5f6;border-radius:22px;padding:30px;box-shadow:0 12px 35px rgba(82,54,110,.08)}.auth-card h1{font-size:2.3rem;margin:8px 0}.auth-card label{display:block;font-weight:600;margin:13px 0 6px}.auth-card input{width:100%;padding:13px;border:1px solid #e8dcf4;border-radius:11px;font:inherit}.auth-card button{width:100%;margin-top:20px}.auth-error{padding:12px;border-radius:10px;background:#fff0f0;color:#963b55;margin:12px 0}</style></head><body><main class="auth-wrap"><div class="auth-card"><span class="eyebrow">JOIN OUR COMMUNITY ✦</span><h1>Create account</h1><p>Register to place orders from the Tam-Bayan shop.</p><?php if($error):?><div class="auth-error"><?=tb_e($error)?></div><?php endif;?><form method="post"><label>Full name</label><input type="text" name="full_name" maxlength="120" required autocomplete="name"><label>Email address</label><input type="email" name="email" required autocomplete="email"><label>Password</label><input type="password" name="password" minlength="8" required autocomplete="new-password"><label>Confirm password</label><input type="password" name="confirm_password" minlength="8" required autocomplete="new-password"><button class="btn btn-primary" type="submit">Create account</button></form><p style="margin-top:18px">Already registered? <a href="login.php">Log in</a>.</p></div></main></body></html>
