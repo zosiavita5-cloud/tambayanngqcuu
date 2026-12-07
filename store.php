@@ -3,462 +3,690 @@
 require_once 'db.php';
 require_once 'auth.php';
 
-// User information
-$name = $_SESSION['tb_user_name'] ?? '';
-$loggedIn = !empty($_SESSION['tb_user_id']);
-$isAdmin = $loggedIn && tb_is_admin($conn);
+if (empty($_SESSION['store_cart']) || !is_array($_SESSION['store_cart'])) {
+    $_SESSION['store_cart'] = [];
+}
+
+// ADD TO CART
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add') {
+    tb_verify_csrf();
+
+    $productId = (int)($_POST['product_id'] ?? 0);
+    $qty = max(1, min(20, (int)($_POST['quantity'] ?? 1)));
+
+    $stmt = $conn->prepare(
+        'SELECT id FROM store_products
+         WHERE id = ? AND is_available = 1
+         LIMIT 1'
+    );
+
+    $stmt->bind_param('i', $productId);
+    $stmt->execute();
+
+    $valid = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($valid) {
+        $_SESSION['store_cart'][$productId] = min(
+            99,
+            (int)($_SESSION['store_cart'][$productId] ?? 0) + $qty
+        );
+    }
+
+    header('Location: store.php?added=1');
+    exit;
+}
+
+// GET PRODUCTS
+$products = $conn->query(
+    'SELECT id, name, description, price, image
+     FROM store_products
+     WHERE is_available = 1
+     ORDER BY name'
+);
+
+$cartCount = array_sum(array_map('intval', $_SESSION['store_cart']));
+
+
+// CUSTOMER ORDER STATUS
+$myOrders = [];
+
+if (tb_is_logged_in()) {
+    $userId = (int)$_SESSION['tb_user_id'];
+
+    $stmt = $conn->prepare("
+        SELECT id, customer_name, fulfillment_method,
+               delivery_address, total_amount, status, created_at
+        FROM store_orders
+        WHERE customer_user_id = ?
+        ORDER BY created_at DESC
+    ");
+
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+
+    while ($order = $result->fetch_assoc()) {
+        $myOrders[] = $order;
+    }
+
+    $stmt->close();
+}
+
+
+// IMAGE PATH HANDLER
+function tb_store_get_image($storedImage, $productName)
+{
+    $storedImage = trim((string)$storedImage);
+
+    $slug = strtolower(trim((string)$productName));
+    $slug = preg_replace('/[^a-z0-9]+/', '_', $slug);
+    $slug = trim($slug, '_');
+
+    $fallback = 'store-images/' . $slug . '.webp';
+
+    if (
+        $storedImage !== '' &&
+        preg_match('~^https?://~i', $storedImage)
+    ) {
+        return $storedImage;
+    }
+
+    $storedImage = str_replace('\\', '/', $storedImage);
+
+    if ($storedImage !== '') {
+        $relative = ltrim($storedImage, '/');
+
+        if (strpos($relative, 'store-images/') !== 0) {
+            $relative = 'store-images/' . basename($relative);
+        }
+
+        if (is_file(__DIR__ . '/' . $relative)) {
+            return $relative;
+        }
+    }
+
+    if (is_file(__DIR__ . '/' . $fallback)) {
+        return $fallback;
+    }
+
+    if ($storedImage !== '') {
+        return $relative;
+    }
+
+    return $fallback;
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>Tam-Bayan ng QCU</title>
+<title>Our Shop | Tam-Bayan ng QCU</title>
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
-        rel="stylesheet"
-    >
+<link rel="stylesheet" href="style.css">
 
-    <style>
-        /* GLOBAL STYLES */
+<style>
 
-        :root {
-            --purple: #8064a2;
-            --deep: #4e3868;
-            --pale: #f4effa;
-            --pink: #f9edf5;
-            --border: #e8dcf4;
-        }
+/* MAIN SHOP */
+.shop-wrap {
+    max-width: 1150px;
+    margin: 45px auto;
+    padding: 0 22px;
+    box-sizing: border-box;
+}
 
-        * {
-            box-sizing: border-box;
-        }
+/* HERO */
+.shop-hero {
+    padding: 42px;
+    border-radius: 24px;
+    background: linear-gradient(120deg, #f4effa, #f9edf5);
+    margin-bottom: 30px;
+}
 
-        body {
-            margin: 0;
-            font-family: 'DM Sans', sans-serif;
-            background: #fcfaff;
-            color: var(--deep);
-            height: 100vh;
-            overflow: hidden;
-        }
+.shop-hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+}
 
-        /* TOP HEADER */
+/* SHOP HEADER */
+.shop-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
 
-        .topbar {
-            height: 70px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 28px;
-            background: #fff;
-            border-bottom: 1px solid var(--border);
-            position: relative;
-            z-index: 3;
-        }
+/* PRODUCT GRID */
+.shop-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
 
-        .brand {
-            font: 700 1.3rem 'Playfair Display', serif;
-            color: var(--deep);
-            text-decoration: none;
-            white-space: nowrap;
-        }
+/* PRODUCT CARD */
+.shop-card {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #eee5f6;
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 8px 24px rgba(50, 30, 60, .05);
+}
 
-        .brand span {
-            color: var(--purple);
-        }
+/* PRODUCT IMAGE */
+.product-image {
+    width: 100%;
+    height: 190px;
+    flex: 0 0 190px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #f4effa;
+}
 
-        /* ACCOUNT LINKS */
+.product-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border: none;
+    border-radius: 12px;
+}
 
-        .account {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: .9rem;
-        }
+/* PRODUCT NAME */
+.shop-card h3 {
+    margin: 14px 0 5px;
+    line-height: 1.35;
+    min-height: 2.7em;
+}
 
-        .account a {
-            display: inline-block;
-            padding: 9px 15px;
-            border-radius: 22px;
-            text-decoration: none;
-            font-weight: 700;
-        }
+/* DESCRIPTION */
+.shop-card .product-description {
+    margin: 0;
+    min-height: 4.5em;
+    line-height: 1.5;
+    color: #77717e;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
 
-        .login {
-            color: var(--deep);
-            border: 1px solid var(--border);
-        }
+/* PRICE */
+.shop-price {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #4e3868;
+    margin: 12px 0;
+}
 
-        .register {
-            background: var(--deep);
-            color: white;
-        }
+/* ADD TO CART */
+.shop-card form {
+    display: flex;
+    align-items: stretch;
+    gap: 9px;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 12px;
+}
 
-        .logout {
-            background: var(--pink);
-            color: var(--deep);
-        }
+.shop-card input[type="number"] {
+    box-sizing: border-box;
+    width: 65px;
+    min-width: 65px;
+    height: 42px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 9px;
+}
 
-        /* MAIN NAVIGATION */
+.shop-card form button {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
 
-        .main-nav {
-            min-height: 62px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 0 28px;
-            background: #fff;
-            border-bottom: 1px solid var(--border);
-            overflow-x: auto;
-            white-space: nowrap;
-        }
+/* SUCCESS NOTICE */
+.notice {
+    padding: 12px 16px;
+    background: #eef8ef;
+    border-radius: 10px;
+    margin-bottom: 18px;
+}
 
-        .nav-label {
-            font-size: .68rem;
-            letter-spacing: 1.5px;
-            color: #a292b1;
-            font-weight: 700;
-            padding-right: 14px;
-        }
+/* CUSTOMER ORDER STATUS */
+.customer-orders {
+    margin-top: 55px;
+    padding: 28px;
+    background: #f9f6fc;
+    border: 1px solid #eee5f6;
+    border-radius: 22px;
+}
 
-        .nav-link {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 9px;
-            padding: 11px 17px;
-            color: #665779;
-            text-decoration: none;
-            border-radius: 12px;
-            font-size: .9rem;
-            font-weight: 600;
-            transition: .2s;
-        }
+.order-empty {
+    background: #fff;
+    border: 1px dashed #d9c9e8;
+    border-radius: 15px;
+    padding: 28px;
+    text-align: center;
+}
 
-        .nav-link:hover,
-        .nav-link.active {
-            background: var(--pale);
-            color: var(--deep);
-        }
+.customer-order-list {
+    display: grid;
+    gap: 15px;
+}
 
-        .nav-link.shop-primary {
-            background: var(--deep);
-            color: #fff;
-            padding: 12px 22px;
-        }
+.customer-order-card {
+    background: #fff;
+    border: 1px solid #eee5f6;
+    border-radius: 16px;
+    padding: 20px;
+}
 
-        /* MAIN CONTENT / IFRAME */
+.customer-order-top,
+.customer-order-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
 
-        .content {
-            width: 100%;
-            height: calc(100vh - 132px);
-        }
+.order-number {
+    font-size: .8rem;
+    font-weight: 700;
+    color: #8064a2;
+    letter-spacing: 1px;
+}
 
-        .content iframe {
-            border: 0;
-            width: 100%;
-            height: 100%;
-            display: block;
-            background: #fcfaff;
-        }
+.customer-order-card h3 {
+    margin: 6px 0;
+}
 
-        /* RESPONSIVE DESIGN */
+.customer-order-card small {
+    color: #82758d;
+}
 
-        @media (max-width: 700px) {
+.customer-order-card p {
+    margin: 16px 0;
+    color: #62576d;
+}
 
-            .topbar {
-                height: 62px;
-                padding: 0 14px;
-            }
+.customer-order-bottom {
+    border-top: 1px solid #eee5f6;
+    padding-top: 15px;
+    margin-top: 15px;
+}
 
-            .brand {
-                font-size: 1.05rem;
-            }
+.customer-order-bottom a {
+    color: #8064a2;
+    font-weight: 700;
+    text-decoration: none;
+}
 
-            .main-nav {
-                min-height: 56px;
-                padding: 0 12px;
-                gap: 5px;
-            }
+.order-status {
+    display: inline-block;
+    padding: 7px 13px;
+    border-radius: 30px;
+    background: #f4effa;
+    color: #4e3868;
+    font-size: .82rem;
+    font-weight: 700;
+}
 
-            .nav-label {
-                display: none;
-            }
+.order-status.completed {
+    background: #e8f5e9;
+    color: #347044;
+}
 
-            .nav-link {
-                padding: 10px 13px;
-                font-size: .82rem;
-            }
+.order-status.cancelled {
+    background: #fff0f0;
+    color: #a33d3d;
+}
 
-            .content {
-                height: calc(100vh - 118px);
-            }
+/* TABLET */
+@media (max-width: 950px) {
+    .shop-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
 
-            .account {
-                gap: 6px;
-            }
+/* MOBILE */
+@media (max-width: 680px) {
+    .shop-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
 
-            .account a {
-                padding: 8px 10px;
-                font-size: .75rem;
-            }
+    .shop-card {
+        padding: 10px;
+    }
 
-            .account .welcome {
-                display: none;
-            }
-        }
-    </style>
+    .product-image {
+        height: 155px;
+        flex-basis: 155px;
+    }
+
+    .shop-card input[type="number"] {
+        width: 55px;
+        min-width: 55px;
+    }
+
+    .shop-card form {
+        gap: 6px;
+    }
+
+    .shop-card form button {
+        font-size: 12px;
+    }
+
+    .customer-orders {
+        padding: 18px;
+    }
+
+    .customer-order-card {
+        padding: 16px;
+    }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 390px) {
+    .shop-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+</style>
 </head>
 
 <body>
 
-    <!-- TOP HEADER -->
+<header class="navbar">
 
-    <header class="topbar">
+    <a href="index.php" class="brand">
+        Tam-Bayan <span class="brand-qcu">ng QCU</span>
+    </a>
 
-        <a class="brand" href="index.php" target="contentFrame">
-            Tam-Bayan <span>ng QCU</span>
+    <nav class="nav-links">
+        <a href="index.php">Home</a>
+        <a href="store.php" class="active">Our Shop</a>
+        <a href="tambayan.php">Tambayan</a>
+        <a href="my_orders.php">My Orders</a>
+        <a href="store_cart.php">
+            My Cart (<?= (int)$cartCount ?>)
         </a>
+    </nav>
 
-        <div class="account">
+</header>
 
-            <span class="welcome" id="welcomeText">
-                <?= $loggedIn
-                    ? 'Hi, ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '!'
-                    : 'Welcome, QCU student!'
-                ?>
-            </span>
 
-            <!-- Guest Account Links -->
+<main class="shop-wrap">
 
-            <span
-                id="guestLinks"
-                style="<?= $loggedIn ? 'display:none' : '' ?>"
-            >
-                <a class="login" href="login.php" target="contentFrame">
-                    Log in
-                </a>
+    <!-- SHOP HERO -->
+    <section class="shop-hero">
 
-                <a class="register" href="register.php" target="contentFrame">
-                    Sign up
-                </a>
-            </span>
+        <span class="eyebrow">TAM-BAYAN SHOP</span>
 
-            <!-- Logged-in Account Links -->
+        <h1>Order your favorites.</h1>
 
-            <span
-                id="userLinks"
-                style="<?= $loggedIn ? '' : 'display:none' ?>"
-            >
-                <a class="logout" href="logout.php" target="_top">
-                    Log out
-                </a>
-            </span>
+        <p>
+            Browse our shop, add items to your cart,
+            then choose delivery or pickup at checkout.
+        </p>
 
+        <p style="margin-top:18px">
+            <a class="btn btn-primary" href="store_cart.php">
+                View Cart · <?= (int)$cartCount ?> item(s)
+            </a>
+        </p>
+
+    </section>
+
+
+    <!-- ADDED NOTICE -->
+    <?php if (isset($_GET['added'])): ?>
+
+        <div class="notice">
+            Added to your cart!
         </div>
 
-    </header>
+    <?php endif; ?>
 
 
-    <!-- MAIN NAVIGATION -->
+    <!-- SHOP TITLE -->
+    <div class="shop-top">
 
-    <nav class="main-nav">
+        <h2>Shop Products</h2>
 
-        <a
-            class="nav-link"
-            href="index.php"
-            target="contentFrame"
-        >
-            Home
+        <a href="store_cart.php">
+            Go to checkout →
         </a>
 
-        <a
-            class="nav-link shop-primary active"
-            href="store.php"
-            target="contentFrame"
-        >
-            Our Shop · Order Now
-        </a>
+    </div>
 
-        <a
-            class="nav-link"
-            href="store_cart.php"
-            target="contentFrame"
-        >
-            My Cart
-        </a>
 
-        <!-- NEW: CUSTOMER ORDER STATUS -->
+    <!-- PRODUCT GRID -->
+    <div class="shop-grid">
 
-        <a
-            class="nav-link"
-            href="my_orders.php"
-            target="contentFrame"
-        >
-            My Orders
-        </a>
+        <?php if ($products && $products->num_rows > 0): ?>
 
-        <a
-            class="nav-link"
-            href="tambayan.php"
-            target="contentFrame"
-        >
-            Tambayan near QCU
-        </a>
+            <?php while ($p = $products->fetch_assoc()): ?>
 
-        <!-- ADMIN ORDERS -->
+                <?php
+                $imagePath = tb_store_get_image(
+                    $p['image'] ?? '',
+                    $p['name'] ?? ''
+                );
+                ?>
 
-        <?php if ($isAdmin): ?>
+                <article class="shop-card">
 
-            <a
-                class="nav-link"
-                href="admin_orders.php"
-                target="contentFrame"
-            >
-                Admin Orders
-            </a>
+                    <?php if ($imagePath !== ''): ?>
+
+                        <div class="product-image">
+                            <img
+                                src="<?= tb_e($imagePath) ?>"
+                                alt="<?= tb_e($p['name']) ?>"
+                                loading="lazy"
+                                onerror="this.parentElement.remove()"
+                            >
+                        </div>
+
+                    <?php endif; ?>
+
+                    <h3>
+                        <?= tb_e($p['name']) ?>
+                    </h3>
+
+                    <p class="product-description">
+                        <?= tb_e($p['description']) ?>
+                    </p>
+
+                    <p class="shop-price">
+                        ₱<?= number_format((float)$p['price'], 2) ?>
+                    </p>
+
+                    <!-- ADD TO CART -->
+                    <form method="post">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= tb_e(tb_csrf_token()) ?>"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="add"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="product_id"
+                            value="<?= (int)$p['id'] ?>"
+                        >
+
+                        <label
+                            class="sr-only"
+                            for="qty-<?= (int)$p['id'] ?>"
+                        >
+                            Quantity
+                        </label>
+
+                        <input
+                            id="qty-<?= (int)$p['id'] ?>"
+                            type="number"
+                            name="quantity"
+                            min="1"
+                            max="20"
+                            value="1"
+                        >
+
+                        <button
+                            class="btn btn-primary"
+                            type="submit"
+                        >
+                            Add to Cart
+                        </button>
+
+                    </form>
+
+                </article>
+
+            <?php endwhile; ?>
+
+        <?php else: ?>
+
+            <p>
+                No products are available yet.
+                Please check back soon.
+            </p>
 
         <?php endif; ?>
 
-        <!-- GUEST LOGIN -->
-
-        <a
-            class="nav-link"
-            href="login.php"
-            target="contentFrame"
-            id="navLogin"
-            style="<?= $loggedIn ? 'display:none' : '' ?>"
-        >
-            Login / Register
-        </a>
-
-    </nav>
+    </div>
 
 
-    <!-- PAGE CONTENT -->
+    <!-- CUSTOMER ORDER STATUS -->
+    <section class="customer-orders">
 
-    <main class="content">
+        <div class="shop-top">
+            <div>
+                <span class="eyebrow">YOUR PURCHASES</span>
+                <h2>My Order Status</h2>
+                <p>Track the progress of your shop orders.</p>
+            </div>
 
-        <iframe
-            name="contentFrame"
-            id="contentFrame"
-            src="index.php"
-            title="Tam-Bayan content"
-        ></iframe>
+            <a href="my_orders.php">View All Orders →</a>
+        </div>
 
-    </main>
+        <?php if (!tb_is_logged_in()): ?>
 
+            <div class="order-empty">
+                <h3>Log in to view your orders</h3>
+                <p>Your order updates will appear here after you log in.</p>
+                <a href="login.php" class="btn btn-primary">Log In</a>
+            </div>
 
-    <!-- JAVASCRIPT -->
+        <?php elseif (empty($myOrders)): ?>
 
-    <script>
+            <div class="order-empty">
+                <h3>No orders yet.</h3>
+                <p>Your placed orders and their status will appear here.</p>
+            </div>
 
-        const frame = document.getElementById('contentFrame');
+        <?php else: ?>
 
-        // Hide the inner navbar inside iframe pages
+            <div class="customer-order-list">
 
-        frame.addEventListener('load', () => {
+                <?php foreach ($myOrders as $order): ?>
 
-            try {
+                    <?php
+                    $statusClass = strtolower(
+                        str_replace(' ', '-', $order['status'])
+                    );
+                    ?>
 
-                const doc = frame.contentDocument;
+                    <article class="customer-order-card">
 
-                if (doc && doc.head && !doc.getElementById('app-frame-style')) {
+                        <div class="customer-order-top">
 
-                    const style = doc.createElement('style');
+                            <div>
+                                <span class="order-number">
+                                    ORDER #<?= (int)$order['id'] ?>
+                                </span>
 
-                    style.id = 'app-frame-style';
+                                <h3>
+                                    <?= tb_e($order['fulfillment_method']) ?>
+                                </h3>
 
-                    style.textContent = `
-                        .navbar {
-                            display: none !important;
-                        }
+                                <small>
+                                    <?= date(
+                                        'M d, Y · h:i A',
+                                        strtotime($order['created_at'])
+                                    ) ?>
+                                </small>
+                            </div>
 
-                        html {
-                            scroll-padding-top: 18px !important;
-                        }
-                    `;
+                            <span class="order-status <?= tb_e($statusClass) ?>">
+                                <?= tb_e($order['status']) ?>
+                            </span>
 
-                    doc.head.appendChild(style);
+                        </div>
 
-                }
+                        <?php if ($order['fulfillment_method'] === 'Delivery'): ?>
 
-            } catch (e) {
-                // Ignore iframe access errors
-            }
+                            <p>
+                                <strong>Delivery address:</strong>
+                                <?= tb_e($order['delivery_address'] ?? '') ?>
+                            </p>
 
-            updateAccount();
+                        <?php endif; ?>
 
-        });
+                        <div class="customer-order-bottom">
 
+                            <strong>
+                                Total: ₱<?= number_format(
+                                    (float)$order['total_amount'],
+                                    2
+                                ) ?>
+                            </strong>
 
-        // UPDATE ACCOUNT INFORMATION
+                            <a href="my_orders.php">
+                                View Details →
+                            </a>
 
-        function updateAccount() {
+                        </div>
 
-            fetch('account_status.php', {
-                cache: 'no-store'
-            })
+                    </article>
 
-            .then(response => {
+                <?php endforeach; ?>
 
-                if (!response.ok) {
-                    throw new Error('Account status request failed');
-                }
+            </div>
 
-                return response.json();
+        <?php endif; ?>
 
-            })
+    </section>
 
-            .then(data => {
-
-                document.getElementById('welcomeText').textContent =
-                    data.logged_in
-                        ? 'Hi, ' + data.name + '!'
-                        : 'Welcome, QCU student!';
-
-                document.getElementById('guestLinks').style.display =
-                    data.logged_in ? 'none' : 'inline';
-
-                document.getElementById('userLinks').style.display =
-                    data.logged_in ? 'inline' : 'none';
-
-                document.getElementById('navLogin').style.display =
-                    data.logged_in ? 'none' : 'inline-flex';
-
-            })
-
-            .catch(() => {
-                // Keep current account display if request fails
-            });
-
-        }
-
-
-        // ACTIVE NAVIGATION LINK
-
-        document.querySelectorAll('.nav-link').forEach(link => {
-
-            link.addEventListener('click', () => {
-
-                document.querySelectorAll('.nav-link').forEach(item => {
-                    item.classList.remove('active');
-                });
-
-                link.classList.add('active');
-
-            });
-
-        });
-
-    </script>
+</main>
 
 </body>
 </html>
